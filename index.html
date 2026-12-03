@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Trace stablecoin supply on Solana using mint balances and market observations from CoinGecko or DeFiLlama.">
+  <title>Solana Float — Stablecoin supply explorer</title>
+  <style>:root {
+  color-scheme: light;
+  --paper: #f8f7f2;
+  --ink: #1c2d28;
+  --muted: #566560;
+  --line: #c9cfc6;
+  --forest: #155943;
+  --leaf: #a7d1a2;
+  --serif: "Instrument Serif", "Georgia", serif;
+  --sans: "DM Sans", "Segoe UI", Arial, sans-serif;
+  --mono: "IBM Plex Mono", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; color: var(--ink); background: var(--paper); font: 16px/1.5 var(--sans); }
+.wrap { max-width: 1232px; margin: 0 auto; padding: 0 clamp(18px, 4vw, 60px); }
+.mast { border-bottom: 1px solid var(--line); }
+.mast-inner, .brand, nav, .kicker, .intro, .controls { display: flex; align-items: center; }
+.mast-inner { min-height: 65px; justify-content: space-between; gap: 16px; }
+a { color: var(--forest); text-underline-offset: 3px; }
+.brand { gap: 9px; font-weight: 680; font-size: 19px; color: var(--ink); text-decoration: none; letter-spacing: -.035em; }
+.brand-mark { display: grid; place-items: center; width: 28px; height: 28px; background: var(--forest); color: #fff; border-radius: 6px; line-height: 1; font-size: 28px; }
+nav { gap: 25px; }
+nav a { text-decoration: none; font-size: 14px; color: var(--muted); }
+nav a:hover, .brand:hover { text-decoration: underline; }
+.intro { justify-content: space-between; gap: 24px; margin: 40px 0 28px; }
+.kicker, .label { color: var(--muted); text-transform: uppercase; font: 600 11px/1.45 var(--sans); letter-spacing: .11em; }
+.kicker { gap: 8px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--forest); }
+h1, h2, h3, p, dl { margin: 0; }
+h1, h2 { font-family: var(--serif); font-weight: 500; }
+h1 { margin: 9px 0; font-size: clamp(42px, 5.1vw, 70px); line-height: 1.03; letter-spacing: -.055em; }
+h1 em { color: var(--forest); font-weight: 400; }
+.intro p { max-width: 690px; color: var(--muted); }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, a:focus-visible { outline: 3px solid #bb6119; outline-offset: 3px; }
+#download { flex: none; display: flex; gap: 16px; align-items: center; border-radius: 6px; border: 1px solid var(--forest); background: transparent; color: var(--forest); padding: 8px 13px; font-size: 14px; font-weight: 620; }
+#download:hover { background: #e6eee2; }
+.snapshot { display: grid; grid-template-columns: 1fr 1fr 1.2fr; margin: 0 0 32px; padding: 16px 0; border-block: 1px solid var(--line); }
+.snapshot div { padding: 0 22px; border-left: 1px solid var(--line); }
+.snapshot div:first-child { border: 0; padding-left: 0; }
+.snapshot strong { display: block; margin-top: 3px; font: 550 23px/1.3 var(--sans); font-variant-numeric: tabular-nums; letter-spacing: -.04em; }
+.workspace { scroll-margin-top: 20px; display: grid; grid-template-columns: minmax(0,1.65fr) minmax(0,1fr); align-items: start; gap: clamp(20px,4vw,56px); }
+h2 { font-size: 32px; letter-spacing: -.045em; line-height: 1.15; }
+.controls { display: inline-flex; gap: 3px; padding: 3px; margin: 16px 0 8px; border: 1px solid var(--line); border-radius: 7px; }
+.controls button { border: 0; background: transparent; border-radius: 4px; padding: 6px 12px; font-size: 14px; }
+.controls button[aria-pressed=true] { background: var(--ink); color: white; }
+.caption { color: var(--muted); font-size: 13px; }
+#chart { margin-top: 12px; }
+.chart-row { display: grid; grid-template-columns: minmax(85px,1fr) minmax(50px,2.3fr) minmax(75px,auto); align-items: center; gap: 12px; width: 100%; font-size: 14px; padding: 12px 9px; text-align: left; border: 0; border-bottom: 1px solid var(--line); background: transparent; }
+.chart-row:hover, .chart-row[aria-pressed=true] { background: #e9eee3; }
+.chart-row[aria-pressed=true] { box-shadow: inset 3px 0 var(--forest); }
+.chart-row span { min-width: 0; }
+.asset-symbol { font-weight: 700; overflow-wrap: anywhere; }
+.track { display: block; height: 10px; border-radius: 3px; background: #e0e5dc; overflow: hidden; }
+.fill { height: 100%; background: #78a982; }
+.chart-row[aria-pressed=true] .fill { background: var(--forest); }
+.figure { text-align: right; font: 14px/1.4 var(--mono); }
+.figure.missing { color: var(--muted); font: 12px var(--sans); }
+.detail { background: #eaf0e6; padding: clamp(16px,2.3vw,30px); border: 1px solid #c5d1c0; border-top: 3px solid var(--forest); border-radius: 4px; }
+.detail h2 { margin: 4px 0 8px; }
+#asset-summary { color: var(--muted); font-size: 13px; }
+dl { margin: 13px 0; }
+.field { display: flex; flex-wrap: wrap; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid #ced8ca; gap: 2px 12px; font-size: 13px; }
+dt { color: var(--muted); }
+dd { margin: 0 0 0 auto; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; text-align: right; }
+dd.raw { max-width: 100%; font: 12px/1.55 var(--mono); }
+#source-links { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; }
+.methods { display: grid; grid-template-columns: 1fr 2fr; gap: 30px; border-top: 1px solid var(--line); padding: 28px 0 15px; margin-top: 38px; }
+.methods h2 { margin-top: 6px; }
+.method-text { max-width: 720px; }
+h3 { font-weight: 650; font-size: 15px; margin: 0 0 4px; }
+.method-text p { margin: 0 0 17px; color: var(--muted); font-size: 14px; }
+footer { padding: 16px 0 30px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+@media (max-width: 740px) {
+  .intro { display: block; margin-top: 26px; }
+  #download { margin-top: 18px; }
+  .workspace, .methods { grid-template-columns: 1fr; }
+  .snapshot { grid-template-columns: 1fr 1fr; gap: 12px 0; }
+  .snapshot div:last-child { grid-column: 1 / -1; padding: 0; border: 0; }
+  .snapshot strong { font-size: 20px; }
+  nav { gap: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+  <header class="mast">
+    <div class="wrap mast-inner">
+      <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true">≋</span> Solana Float</a>
+      <nav aria-label="Page"><a href="#observations">Observations</a><a href="#methods">Method</a></nav>
+    </div>
+  </header>
+  <main class="wrap" id="top">
+    <section aria-labelledby="title" class="intro">
+      <div>
+        <div class="kicker"><span class="dot"></span> Solana mainnet · USD stablecoins</div>
+        <h1 id="title">Stablecoin supply <em>on Solana</em></h1>
+        <p>Compare the tokens issued at each Solana mint with estimated worldwide circulation from CoinGecko or DeFiLlama (fallback). Select an asset to trace both observations.</p>
+      </div>
+      <button type="button" id="download">Download snapshot <span aria-hidden="true">↓</span></button>
+    </section>
+    <section class="snapshot" aria-label="Snapshot coverage">
+      <div><span class="label">Mints in sample</span><strong id="asset-count">—</strong></div>
+      <div><span class="label">Comparable ratios</span><strong id="ratio-count">—</strong></div>
+      <div><span class="label">Snapshot assembled · UTC</span><strong id="snapshot-time">—</strong></div>
+    </section>
+    <div class="workspace" id="observations">
+      <section class="chart-panel" aria-labelledby="chart-heading">
+        <h2 id="chart-heading">Supply comparison</h2>
+        <div class="controls" role="group" aria-label="Comparison metric">
+          <button type="button" id="ratio-tab" aria-pressed="true">Supply ratio</button>
+          <button type="button" id="value-tab" aria-pressed="false">Mint value in USD</button>
+        </div>
+        <p class="caption" id="chart-context"></p>
+        <div id="chart" aria-label="Select an asset to inspect"></div>
+      </section>
+      <aside class="detail" aria-labelledby="asset-name">
+        <div class="label">Selected observation</div>
+        <h2 id="asset-name">—</h2>
+        <div id="asset-summary"></div>
+        <dl id="asset-fields"></dl>
+        <div id="source-links"></div>
+      </aside>
+    </div>
+    <section class="methods" id="methods" aria-labelledby="method-heading">
+      <div><div class="label">Reading the numbers</div><h2 id="method-heading">Method &amp; sources</h2></div>
+      <div class="method-text">
+        <h3>What the ratio measures</h3>
+        <p>Divide tokens minted and outstanding at the listed Solana address by worldwide circulating units, then multiply by 100. CoinGecko reports circulating supply. The DeFiLlama fallback expresses USD-pegged circulation at the dollar peg. Treasury or otherwise noncirculating tokens can appear in the numerator. A reading above 100% can reflect these definitions.</p>
+        <h3>When the observations can be compared</h3>
+        <p>Both derived metrics require a valid mint supply, positive global circulation and positive USD price, plus valid market and block timestamps less than 48 hours apart. The DeFiLlama fallback uses the HTTP Last-Modified timestamp as a proxy for market time.</p>
+        <h3>How the dollar value is calculated</h3>
+        <p>Mint units multiplied by the observed USD price give an implied USD value. Each asset records its price source. The market can trade above or below the dollar peg. Each row covers one listed mint.</p>
+      </div>
+    </section>
+    <footer>Market sources: <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer">CoinGecko</a> and <a href="https://defillama.com/stablecoins" target="_blank" rel="noopener noreferrer">DeFiLlama</a> (fallback). Chain observations from <a href="https://solana.com/docs/rpc" target="_blank" rel="noopener noreferrer">Solana RPC</a>.</footer>
+    <noscript><p>Enable JavaScript to inspect the embedded observations.</p></noscript>
+  </main>
+  <script id="snapshot-data" type="application/json">{"schema_version": 1, "generated_at": "2026-12-02T12:15:21Z", "chain": "solana", "sources": {"coingecko": {"markets_url": "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=usd-coin%2Ctether%2Cpaypal-usd%2Cfirst-digital-usd&sparkline=false&precision=full", "token_list_url": null, "retrieved_at": "2026-12-02T12:15:12Z", "errors": [], "http_date": "2026-12-02T12:15:12Z", "last_modified": null, "cache_age_seconds": null, "transport": "windows-system-proxy"}, "defillama": {"url": "https://stablecoins.llama.fi/stablecoins?includePrices=true", "retrieved_at": null, "last_modified": null, "http_date": null, "errors": []}, "solana": {"rpc_url": "https://api.mainnet-beta.solana.com", "retrieved_at": "2026-12-02T12:15:19Z", "commitment": "finalized", "method": "getMultipleAccounts (jsonParsed) + getBlockTime", "slot": 476564861, "block_time": "2026-12-02T12:15:15Z", "errors": [], "http_date": "2026-12-02T12:15:16Z", "last_modified": null, "cache_age_seconds": null, "transport": "windows-system-proxy", "block_time_retrieved_at": "2026-12-02T12:15:21Z"}}, "coverage": {"requested_count": 4, "complete_count": 4, "partial_count": 0, "share_count": 4}, "methodology": {"ratio_definition": "100 \u00d7 Solana mint supply in token units (raw integer divided by 10^decimals) / global circulating units. Approximation, not a circulating-market-share measurement.", "supply_caveat": "SPL or Token-2022 mint supply includes minted balances held, locked or reserved and omits other bridged mint variants. Global provider circulation excludes or treats some balances differently. DeFiLlama's Solana chain circulation is shown separately when available.", "price_caveat": "USD price is supplied by the market provider. Multiplying price by Solana mint supply gives a gross estimated mint value. DeFiLlama market cap is calculated from its global circulation and USD price.", "time_caveat": "CoinGecko last_updated is its market record timestamp. DeFiLlama does not include per-asset update times in this endpoint, so HTTP Last-Modified is used only as the response timestamp proxy. The estimated mint USD value and supply ratio require both time references to be valid, with an absolute gap strictly less than 48 hours. Both are omitted if either timestamp is missing or invalid, or if the gap is 48 hours or more. The reference interval does not prove exact synchronization.", "global_supply_fields": "CoinGecko circulating_supply, or DeFiLlama circulating.peggedUSD (USD-pegged assets expressed at peg).", "minimum_complete_assets": 2, "cross_source_comparison": {"max_gap_hours_exclusive": 48, "requires_valid_timestamps": true, "gap_is_absolute": true, "suppressed_metric_value": null, "timestamp_fields": ["market_time_reference", "solana_block_time"], "metric_fields": ["solana_share_pct", "solana_supply_value_usd"]}}, "assets": [{"id": "usd-coin", "name": "USD Coin", "symbol": "USDC", "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", "mint_source_url": "https://developers.circle.com/stablecoins/usdc-contract-addresses", "market_source": "coingecko", "price_source": "coingecko", "price_usd": 0.9995410345866743, "market_cap_usd": 68769130230.0, "market_cap_method": "reported", "global_circulating_supply": 68800707374.93346, "coingecko_updated_at": "2026-12-02T12:14:54Z", "market_data_timestamp": "2026-12-02T12:14:54Z", "market_time_reference": "2026-12-02T12:14:54Z", "market_time_basis": "coingecko-last-updated", "market_to_block_hours": 0.005833333333333334, "defillama_solana_circulating_supply": null, "solana_supply": 8343994976.239387, "solana_amount_raw": "8343994976239387", "decimals": 6, "solana_slot": 476564861, "solana_block_time": "2026-12-02T12:15:15Z", "solana_share_pct": 12.127774981684855, "solana_supply_value_usd": 8340165371.13633, "status": "complete", "errors": [], "market_to_block_seconds": 21.0, "cross_source_comparison_status": "comparable"}, {"id": "tether", "name": "Tether", "symbol": "USDT", "mint": "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB", "mint_source_url": "https://github.com/DefiLlama/peggedassets-server/blob/master/src/adapters/peggedAssets/tether/config.ts#L38", "market_source": "coingecko", "price_source": "coingecko", "price_usd": 0.9991385457239688, "market_cap_usd": 173255310929.0, "market_cap_method": "reported", "global_circulating_supply": 173404691141.52252, "coingecko_updated_at": "2026-12-02T12:14:54Z", "market_data_timestamp": "2026-12-02T12:14:54Z", "market_time_reference": "2026-12-02T12:14:54Z", "market_time_basis": "coingecko-last-updated", "market_to_block_hours": 0.005833333333333334, "defillama_solana_circulating_supply": null, "solana_supply": 3839902952.755145, "solana_amount_raw": "3839902952755145", "decimals": 6, "solana_slot": 476564861, "solana_block_time": "2026-12-02T12:15:15Z", "solana_share_pct": 2.2144169961476106, "solana_supply_value_usd": 3836595051.9369493, "status": "complete", "errors": [], "market_to_block_seconds": 21.0, "cross_source_comparison_status": "comparable"}, {"id": "paypal-usd", "name": "PayPal USD", "symbol": "PYUSD", "mint": "2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo", "mint_source_url": "https://github.com/DefiLlama/peggedassets-server/blob/master/src/adapters/peggedAssets/paypal-usd/index.ts#L70", "market_source": "coingecko", "price_source": "coingecko", "price_usd": 0.9999754303334087, "market_cap_usd": 2334034546.0, "market_cap_method": "reported", "global_circulating_supply": 2334091893.5402365, "coingecko_updated_at": "2026-12-02T12:14:54Z", "market_data_timestamp": "2026-12-02T12:14:54Z", "market_time_reference": "2026-12-02T12:14:54Z", "market_time_basis": "coingecko-last-updated", "market_to_block_hours": 0.005833333333333334, "defillama_solana_circulating_supply": null, "solana_supply": 736682819.240441, "solana_amount_raw": "736682819240441", "decimals": 6, "solana_slot": 476564861, "solana_block_time": "2026-12-02T12:15:15Z", "solana_share_pct": 31.561860151233226, "solana_supply_value_usd": 736664719.1891887, "status": "complete", "errors": [], "market_to_block_seconds": 21.0, "cross_source_comparison_status": "comparable"}, {"id": "first-digital-usd", "name": "First Digital USD", "symbol": "FDUSD", "mint": "9zNQRsGLjNKwCUU5Gq5LR8beUCPzQMVMqKAi3SSZh54u", "mint_source_url": "https://github.com/DefiLlama/peggedassets-server/blob/master/src/adapters/peggedAssets/first-digital-usd/index.ts#L21", "market_source": "coingecko", "price_source": "coingecko", "price_usd": 0.9942000165874832, "market_cap_usd": 276716320.0, "market_cap_method": "reported", "global_circulating_supply": 278330633.311054, "coingecko_updated_at": "2026-12-02T12:14:54Z", "market_data_timestamp": "2026-12-02T12:14:54Z", "market_time_reference": "2026-12-02T12:14:54Z", "market_time_basis": "coingecko-last-updated", "market_to_block_hours": 0.005833333333333334, "defillama_solana_circulating_supply": null, "solana_supply": 8528075.941054, "solana_amount_raw": "8528075941054", "decimals": 6, "solana_slot": 476564861, "solana_block_time": "2026-12-02T12:15:15Z", "solana_share_pct": 3.064009102987696, "solana_supply_value_usd": 8478613.242055204, "status": "complete", "errors": [], "market_to_block_seconds": 21.0, "cross_source_comparison_status": "comparable"}]}</script>
+  <script>(() => {
+  'use strict';
+
+  const byId = id => document.getElementById(id);
+  const snapshot = JSON.parse(byId('snapshot-data').textContent);
+  const assets = Array.isArray(snapshot.assets) ? snapshot.assets : [];
+  const sources = snapshot.sources ?? {};
+  const unavailable = 'Unavailable';
+  const integer = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+  const units = new Intl.NumberFormat('en-US', { maximumFractionDigits: 6 });
+  const dollars = new Intl.NumberFormat('en-US', {
+    style: 'currency', currency: 'USD', maximumFractionDigits: 2,
+  });
+  const compactDollars = new Intl.NumberFormat('en-US', {
+    style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 2,
+  });
+  const price = new Intl.NumberFormat('en-US', {
+    style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 8,
+  });
+  const percent = value => `${value.toFixed(2)}%`;
+  const isAmount = value => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+  const format = (value, formatter) => isAmount(value) ? formatter.format(value) : unavailable;
+
+  const metrics = {
+    ratio: {
+      caption: 'Listed Solana mint supply ÷ global circulating units. Bars show a common scale; select any asset to inspect its inputs.',
+      field: 'solana_share_pct',
+      chartFormat: percent,
+      detailFormat: percent,
+    },
+    value: {
+      caption: 'Listed Solana mint supply × observed market price in USD. Bars show a common scale.',
+      field: 'solana_supply_value_usd',
+      chartFormat: value => compactDollars.format(value),
+      detailFormat: value => dollars.format(value),
+    },
+  };
+
+  let metric = 'ratio';
+  let selected = assets[0];
+
+  function parseTime(value) {
+    if (typeof value !== 'string') return null;
+    const match = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/i.exec(value);
+    if (!match) return null;
+    const [, year, month, day] = match.map(Number);
+    const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+    const monthDays = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    const milliseconds = Date.parse(value);
+    if (day < 1 || day > (monthDays[month - 1] ?? 0) || !Number.isFinite(milliseconds)) return null;
+    return milliseconds;
+  }
+
+  function showTime(value) {
+    const milliseconds = parseTime(value);
+    if (milliseconds === null) return unavailable;
+    return new Date(milliseconds).toISOString().replace('T', ' ').replace('.000Z', ' UTC').replace(/Z$/, ' UTC');
+  }
+
+  function gapInSeconds(asset) {
+    const market = parseTime(asset.market_time_reference);
+    const block = parseTime(asset.solana_block_time);
+    return market === null || block === null ? null : Math.abs(block - market) / 1000;
+  }
+
+  function showGap(seconds) {
+    if (seconds === null) return unavailable;
+    if (seconds < 60) return `${units.format(seconds)} s`;
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const remainder = seconds % 60;
+    return `${hours ? `${hours} h ` : ''}${minutes} min ${units.format(remainder)} s`;
+  }
+
+  function metricValue(asset, type) {
+    const gap = gapInSeconds(asset);
+    if (gap === null || gap >= 48 * 60 * 60 || asset.cross_source_comparison_status !== 'comparable') return null;
+    const value = asset[metrics[type].field];
+    return isAmount(value) ? value : null;
+  }
+
+  function showMetric(asset, type) {
+    const value = metricValue(asset, type);
+    return value === null ? unavailable : metrics[type].detailFormat(value);
+  }
+
+  function marketProvider(value) {
+    if (value === 'coingecko') return 'CoinGecko';
+    if (value === 'defillama') return 'DeFiLlama (fallback)';
+    return unavailable;
+  }
+
+  function priceProvider(asset) {
+    const value = asset.price_source;
+    const provider = marketProvider(value);
+    if (provider !== unavailable) return provider;
+    if (asset.market_source === 'defillama' && typeof value === 'string' && value.trim()) return value;
+    return unavailable;
+  }
+
+  function timeBasis(asset) {
+    if (parseTime(asset.market_time_reference) === null) return unavailable;
+    if (asset.market_time_basis === 'coingecko-last-updated') return 'CoinGecko last_updated';
+    if (asset.market_time_basis === 'http-last-modified') return 'HTTP Last-Modified (response proxy)';
+    return unavailable;
+  }
+
+  function rawSupply(asset) {
+    return typeof asset.solana_amount_raw === 'string' && /^\d+$/.test(asset.solana_amount_raw)
+      ? asset.solana_amount_raw : unavailable;
+  }
+
+  function mintUnits(asset) {
+    const raw = rawSupply(asset);
+    const decimals = asset.decimals;
+    if (raw === unavailable || !Number.isInteger(decimals) || decimals < 0 || decimals > 255) return unavailable;
+    // Keep the chain's exact integer precision when converting to display units.
+    const padded = raw.padStart(decimals + 1, '0');
+    const whole = padded.slice(0, padded.length - decimals);
+    const fraction = padded.slice(whole.length).replace(/0+$/, '');
+    const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return fraction ? `${grouped}.${fraction}` : grouped;
+  }
+
+  function element(tag, className, content) {
+    const result = document.createElement(tag);
+    if (className) result.className = className;
+    if (content !== undefined) result.textContent = content;
+    return result;
+  }
+
+  function detailField(label, value, raw = false) {
+    const row = element('div', 'field');
+    row.append(element('dt', '', label), element('dd', raw ? 'raw' : '', value));
+    return row;
+  }
+
+  function sourceLink(label, value) {
+    if (typeof value !== 'string') return null;
+    let url;
+    try { url = new URL(value); } catch { return null; }
+    if (!['http:', 'https:'].includes(url.protocol)) return null;
+    const link = element('a', '', label);
+    link.href = url.href;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    return link;
+  }
+
+  function showAsset(asset) {
+    const fields = byId('asset-fields');
+    const links = byId('source-links');
+    fields.replaceChildren();
+    links.replaceChildren();
+    if (!asset) {
+      byId('asset-name').textContent = 'No assets';
+      byId('asset-summary').textContent = 'The snapshot has no mint observations.';
+      return;
+    }
+
+    byId('asset-name').textContent = `${asset.symbol || 'Asset'} · ${asset.name || 'Unknown'}`;
+    const provider = marketProvider(asset.market_source);
+    const gap = gapInSeconds(asset);
+    const derived = metricValue(asset, 'ratio') !== null || metricValue(asset, 'value') !== null;
+    const quality = asset.status === 'complete' ? 'Complete inputs' : 'Partial inputs';
+    let conclusion = 'Derived metrics unavailable because required observations are missing.';
+    if (asset.status === 'complete') {
+      if (gap === null) conclusion = 'Derived metrics require valid market and block timestamps.';
+      else if (gap >= 48 * 60 * 60) conclusion = 'Derived metrics withheld because the time gap is at least 48 hours.';
+      else if (derived) conclusion = `${showGap(gap)} between market and block observations.`;
+    }
+    byId('asset-summary').textContent = `${quality} · ${provider}. ${conclusion}`;
+
+    const rows = [
+      ['Mint supply (raw integer)', rawSupply(asset), true],
+      ['Mint decimals', format(asset.decimals, integer)],
+      ['Mint supply (tokens)', mintUnits(asset)],
+      ['Global circulating units', format(asset.global_circulating_supply, units)],
+      ['Observed USD price', format(asset.price_usd, price)],
+      ['Supply ratio', showMetric(asset, 'ratio')],
+      ['Estimated mint value', showMetric(asset, 'value')],
+      ['Market source', provider],
+      ['Price source', priceProvider(asset)],
+      ['Market time (UTC)', showTime(asset.market_time_reference)],
+      ['Market time basis', timeBasis(asset)],
+      ['Block time (UTC)', showTime(asset.solana_block_time)],
+      ['Absolute time gap', showGap(gap)],
+      ['Finalized slot', format(asset.solana_slot, integer)],
+      ['Mint address', asset.mint || unavailable, true],
+    ];
+    if (asset.market_source === 'defillama' || isAmount(asset.defillama_solana_circulating_supply)) {
+      rows.push(['DeFiLlama Solana circulation (separate)', format(asset.defillama_solana_circulating_supply, units)]);
+    }
+    if (Array.isArray(asset.errors) && asset.errors.length) rows.push(['Data notes', asset.errors.join(' | ')]);
+    fields.append(...rows.map(row => detailField(...row)));
+
+    let marketLink = null;
+    if (asset.market_source === 'coingecko') marketLink = sourceLink('CoinGecko markets API', sources.coingecko?.markets_url);
+    else if (asset.market_source === 'defillama') marketLink = sourceLink('DeFiLlama stablecoins API', sources.defillama?.url);
+    const availableLinks = [
+      sourceLink('Mint identity source', asset.mint_source_url),
+      asset.mint ? sourceLink('View mint on Solana Explorer', `https://explorer.solana.com/address/${encodeURIComponent(asset.mint)}`) : null,
+      sourceLink('Solana RPC endpoint', sources.solana?.rpc_url),
+      marketLink,
+    ];
+    links.append(...availableLinks.filter(Boolean));
+  }
+
+  function renderChart(restoreFocus = false) {
+    const chart = byId('chart');
+    byId('ratio-tab').setAttribute('aria-pressed', String(metric === 'ratio'));
+    byId('value-tab').setAttribute('aria-pressed', String(metric === 'value'));
+    byId('chart-context').textContent = metrics[metric].caption;
+
+    const sorted = assets.map(asset => ({ asset, value: metricValue(asset, metric) }))
+      .sort((a, b) => (b.value ?? -1) - (a.value ?? -1));
+    const maximum = Math.max(0, ...sorted.map(entry => entry.value ?? 0));
+    chart.replaceChildren();
+    if (!sorted.length) chart.append(element('p', 'caption', 'No assets in the snapshot.'));
+
+    let focusedRow;
+    for (const { asset, value } of sorted) {
+      const row = element('button', 'chart-row');
+      row.type = 'button';
+      row.setAttribute('aria-pressed', String(asset === selected));
+      const symbol = element('span', 'asset-symbol', asset.symbol || '—');
+      const track = element('span', 'track');
+      track.setAttribute('aria-hidden', 'true');
+      const fill = element('span', 'fill');
+      fill.style.display = 'block';
+      fill.style.width = `${value !== null && maximum > 0 ? value / maximum * 100 : 0}%`;
+      track.append(fill);
+      const figure = value === null ? element('span', 'figure missing', unavailable)
+        : element('span', 'figure', metrics[metric].chartFormat(value));
+      row.append(symbol, track, figure);
+      row.addEventListener('click', () => {
+        selected = asset;
+        renderChart(document.activeElement === row);
+        showAsset(selected);
+      });
+      chart.append(row);
+      if (asset === selected) focusedRow = row;
+    }
+    if (restoreFocus) focusedRow?.focus({ preventScroll: true });
+  }
+
+  byId('asset-count').textContent = integer.format(assets.length);
+  byId('ratio-count').textContent = integer.format(assets.filter(asset => metricValue(asset, 'ratio') !== null).length);
+  byId('snapshot-time').textContent = showTime(snapshot.generated_at).replace(/ UTC$/, '');
+  byId('ratio-tab').addEventListener('click', () => { metric = 'ratio'; renderChart(); });
+  byId('value-tab').addEventListener('click', () => { metric = 'value'; renderChart(); });
+  byId('download').addEventListener('click', () => {
+    const file = new Blob([JSON.stringify(snapshot, null, 2) + '\n'], { type: 'application/json' });
+    const url = URL.createObjectURL(file);
+    const link = element('a');
+    const date = parseTime(snapshot.generated_at);
+    link.href = url;
+    link.download = `solana-float-${date === null ? 'snapshot' : new Date(date).toISOString().slice(0, 10)}.json`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+  renderChart();
+  showAsset(selected);
+})();
+</script>
+</body>
+</html>

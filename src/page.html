@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Trace stablecoin supply on Solana using mint balances and market observations from CoinGecko or DeFiLlama.">
+  <title>Solana Float — Stablecoin supply explorer</title>
+  <style>@@CSS@@</style>
+</head>
+<body>
+  <header class="mast">
+    <div class="wrap mast-inner">
+      <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true">≋</span> Solana Float</a>
+      <nav aria-label="Page"><a href="#observations">Observations</a><a href="#methods">Method</a></nav>
+    </div>
+  </header>
+  <main class="wrap" id="top">
+    <section aria-labelledby="title" class="intro">
+      <div>
+        <div class="kicker"><span class="dot"></span> Solana mainnet · USD stablecoins</div>
+        <h1 id="title">Stablecoin supply <em>on Solana</em></h1>
+        <p>Compare the tokens issued at each Solana mint with estimated worldwide circulation from CoinGecko or DeFiLlama (fallback). Select an asset to trace both observations.</p>
+      </div>
+      <button type="button" id="download">Download snapshot <span aria-hidden="true">↓</span></button>
+    </section>
+    <section class="snapshot" aria-label="Snapshot coverage">
+      <div><span class="label">Mints in sample</span><strong id="asset-count">—</strong></div>
+      <div><span class="label">Comparable ratios</span><strong id="ratio-count">—</strong></div>
+      <div><span class="label">Snapshot assembled · UTC</span><strong id="snapshot-time">—</strong></div>
+    </section>
+    <div class="workspace" id="observations">
+      <section class="chart-panel" aria-labelledby="chart-heading">
+        <h2 id="chart-heading">Supply comparison</h2>
+        <div class="controls" role="group" aria-label="Comparison metric">
+          <button type="button" id="ratio-tab" aria-pressed="true">Supply ratio</button>
+          <button type="button" id="value-tab" aria-pressed="false">Mint value in USD</button>
+        </div>
+        <p class="caption" id="chart-context"></p>
+        <div id="chart" aria-label="Select an asset to inspect"></div>
+      </section>
+      <aside class="detail" aria-labelledby="asset-name">
+        <div class="label">Selected observation</div>
+        <h2 id="asset-name">—</h2>
+        <div id="asset-summary"></div>
+        <dl id="asset-fields"></dl>
+        <div id="source-links"></div>
+      </aside>
+    </div>
+    <section class="methods" id="methods" aria-labelledby="method-heading">
+      <div><div class="label">Reading the numbers</div><h2 id="method-heading">Method &amp; sources</h2></div>
+      <div class="method-text">
+        <h3>What the ratio measures</h3>
+        <p>Divide tokens minted and outstanding at the listed Solana address by worldwide circulating units, then multiply by 100. CoinGecko reports circulating supply. The DeFiLlama fallback expresses USD-pegged circulation at the dollar peg. Treasury or otherwise noncirculating tokens can appear in the numerator. A reading above 100% can reflect these definitions.</p>
+        <h3>When the observations can be compared</h3>
+        <p>Both derived metrics require a valid mint supply, positive global circulation and positive USD price, plus valid market and block timestamps less than 48 hours apart. The DeFiLlama fallback uses the HTTP Last-Modified timestamp as a proxy for market time.</p>
+        <h3>How the dollar value is calculated</h3>
+        <p>Mint units multiplied by the observed USD price give an implied USD value. Each asset records its price source. The market can trade above or below the dollar peg. Each row covers one listed mint.</p>
+      </div>
+    </section>
+    <footer>Market sources: <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer">CoinGecko</a> and <a href="https://defillama.com/stablecoins" target="_blank" rel="noopener noreferrer">DeFiLlama</a> (fallback). Chain observations from <a href="https://solana.com/docs/rpc" target="_blank" rel="noopener noreferrer">Solana RPC</a>.</footer>
+    <noscript><p>Enable JavaScript to inspect the embedded observations.</p></noscript>
+  </main>
+  <script id="snapshot-data" type="application/json">@@SNAPSHOT@@</script>
+  <script>@@JS@@</script>
+</body>
+</html>
